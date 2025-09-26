@@ -1,0 +1,45 @@
+name: terraform-apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      directory:
+        description: "Directorio de Terraform a aplicar"
+        required: true
+        default: "exercises/3-alb-asg-ec2"
+      tf_version:
+        description: "Versión de Terraform"
+        required: false
+        default: "1.9.5"
+
+permissions:
+  id-token: write   # requerido para OIDC
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: 1
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: prod  # requiere aprobación manual en GitHub
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ github.event.inputs.tf_version }}
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Terraform Init
+        working-directory: ${{ github.event.inputs.directory }}
+        run: terraform init
+
+      - name: Terraform Apply
+        working-directory: ${{ github.event.inputs.directory }}
+        run: terraform apply -auto-approve
